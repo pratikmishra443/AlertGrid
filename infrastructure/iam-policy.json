@@ -1,0 +1,82 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "NoticeTable",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:Scan"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:__REGION__:__ACCOUNT_ID__:table/AlertGridNotices"
+      ]
+    },
+    {
+      "Sid": "ScreenshotObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::__BUCKET_NAME__/notices/*"
+    },
+    {
+      "Sid": "RekognitionTextDetection",
+      "Effect": "Allow",
+      "Action": "rekognition:DetectText",
+      "Resource": "*"
+    },
+    {
+      "Sid": "BedrockNovaInference",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": [
+        "arn:aws:bedrock:__REGION__::foundation-model/amazon.nova-micro-v1:0",
+        "arn:aws:bedrock:us-east-1:__ACCOUNT_ID__:inference-profile/us.amazon.nova-micro-v1:0"
+      ]
+    },
+    {
+      "Sid": "PublishNoticeAlerts",
+      "Effect": "Allow",
+      "Action": "sns:Publish",
+      "Resource": "arn:aws:sns:__REGION__:__ACCOUNT_ID__:alertgrid-notices"
+    },
+    {
+      "Sid": "ManageNoticeReminders",
+      "Effect": "Allow",
+      "Action": [
+        "scheduler:CreateSchedule",
+        "scheduler:UpdateSchedule",
+        "scheduler:DeleteSchedule",
+        "scheduler:GetSchedule"
+      ],
+      "Resource": "arn:aws:scheduler:__REGION__:__ACCOUNT_ID__:schedule/default/alertgrid-*"
+    },
+    {
+      "Sid": "PassSchedulerTargetRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::__ACCOUNT_ID__:role/AlertGridSchedulerRole",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "scheduler.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "WriteLambdaLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": [
+        "arn:aws:logs:__REGION__:__ACCOUNT_ID__:log-group:/aws/lambda/alertgrid-handler:*",
+        "arn:aws:logs:__REGION__:__ACCOUNT_ID__:log-group:/aws/lambda/alertgrid-handler"
+      ]
+    }
+  ]
+}
