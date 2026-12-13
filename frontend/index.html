@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.execute-api.us-east-1.amazonaws.com https://*.amazonaws.com;" />
+  <title>AlertGrid — Campus Notice & Deadline Intelligence</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    // Apply saved theme immediately to prevent flash
+    (function () {
+      const saved = localStorage.getItem("alertgrid_theme");
+      if (saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+        document.documentElement.classList.add("dark");
+      }
+    })();
+
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+            mono: ['"JetBrains Mono"', "monospace"],
+          },
+          colors: {
+            brand: {
+              50: "#eff6ff",
+              100: "#dbeafe",
+              600: "#2563eb",
+              700: "#1d4ed8",
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 transition-colors duration-200">
+
+  <!-- Top Navigation: Logo Only on Left -->
+  <header class="sticky top-0 z-40 border-b border-zinc-200 dark:border-zinc-800/90 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+
+      <!-- Theme-Aware Brand Logo Only (logo1.png = Light, logo2.png = Dark) -->
+      <a href="#" aria-label="Home" class="flex items-center focus:outline-none shrink-0">
+        <img
+          id="logoLight"
+          src="./logo1.png"
+          alt="Brand Logo"
+          class="block dark:hidden h-9 sm:h-10 w-auto max-w-[190px] object-contain"
+          onerror="this.dataset.error='true'; updateLogoFallback();"
+        />
+        <img
+          id="logoDark"
+          src="./logo2.png"
+          alt="Brand Logo"
+          class="hidden dark:block h-9 sm:h-10 w-auto max-w-[190px] object-contain"
+          onerror="this.dataset.error='true'; updateLogoFallback();"
+        />
+        <span id="logoFallback" class="hidden w-9 h-9 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 font-bold text-sm flex items-center justify-center tracking-tight">
+          AG
+        </span>
+      </a>
+
+      <!-- Right Controls: Connection Status, Role Switcher, Theme Toggle, Primary Action -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <span id="connectionBadge" class="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          Local Preview
+        </span>
+
+        <div class="hidden md:flex items-center gap-2 bg-zinc-100/80 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs">
+          <span class="text-zinc-500 dark:text-zinc-400">Role:</span>
+          <select id="activeUserSelect" onchange="switchUser()" aria-label="Active user profile" class="bg-transparent text-zinc-900 dark:text-zinc-100 font-medium focus:outline-none cursor-pointer">
+            <option value="Jinat Sahorior (Student)" class="bg-white dark:bg-zinc-900">Jinat Sahorior (Student)</option>
+            <option value="Ankita Nandi (CR / Lead)" class="bg-white dark:bg-zinc-900">Ankita Nandi (CR / Lead)</option>
+            <option value="Pratik (Society Coordinator)" class="bg-white dark:bg-zinc-900">Pratik (Society Coordinator)</option>
+          </select>
+        </div>
+
+        <!-- Light / Dark Theme Toggle Button -->
+        <button
+          id="themeToggleBtn"
+          type="button"
+          onclick="toggleTheme()"
+          aria-label="Toggle Light and Dark Theme"
+          title="Switch Light / Dark Mode"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+        >
+          <i id="themeIconSun" data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          <i id="themeIconMoon" data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+        </button>
+
+        <!-- Primary Action Button -->
+        <button
+          type="button"
+          onclick="openScanModal()"
+          class="inline-flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 rounded-lg transition shadow-xs cursor-pointer"
+        >
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>New Notice</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Clean Architectural KPI Summary -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-900/60 divide-y lg:divide-y-0 lg:divide-x divide-zinc-200 dark:divide-zinc-800 overflow-hidden">
+      <div class="p-4 sm:p-5">
+        <div class="flex items-center justify-between text-xs font-medium text-zinc-500 dark:text-zinc-400">
+          <span>Due Within 8 Hours</span>
+          <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+        </div>
+        <div id="statCritical" class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white tabular-nums">0</div>
+        <p class="mt-1 text-[11px] text-zinc-500 dark:text-zinc-500">Immediate action items</p>
+      </div>
+
+      <div class="p-4 sm:p-5 border-l border-zinc-200 dark:border-zinc-800 lg:border-l-0">
+        <div class="flex items-center justify-between text-xs font-medium text-zinc-500 dark:text-zinc-400">
+          <span>Verified Notices</span>
+          <i data-lucide="check-circle" class="w-3.5 h-3.5 text-zinc-400"></i>
+        </div>
+        <div id="statTotal" class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white tabular-nums">0</div>
+        <p class="mt-1 text-[11px] text-zinc-500 dark:text-zinc-500">Approved &amp; active in feed</p>
+      </div>
+
+      <div class="p-4 sm:p-5">
+        <div class="flex items-center justify-between text-xs font-medium text-zinc-500 dark:text-zinc-400">
+          <span>Schedule Revisions</span>
+          <i data-lucide="git-commit-horizontal" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i>
+        </div>
+        <div id="statChanges" class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white tabular-nums">0</div>
+        <p class="mt-1 text-[11px] text-zinc-500 dark:text-zinc-500">Room or deadline updates</p>
+      </div>
+
+      <div class="p-4 sm:p-5 border-l border-zinc-200 dark:border-zinc-800 lg:border-l-0">
+        <div class="flex items-center justify-between text-xs font-medium text-zinc-500 dark:text-zinc-400">
+          <span>Pending Your Review</span>
+          <i data-lucide="eye" class="w-3.5 h-3.5 text-zinc-400"></i>
+        </div>
+        <div id="statUnread" class="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white tabular-nums">0</div>
+        <p class="mt-1 text-[11px] text-zinc-500 dark:text-zinc-500">Unacknowledged circulars</p>
+      </div>
+    </section>
+
+    <!-- Cohort Segmentation Bar & Search -->
+    <section class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1 rounded-lg bg-zinc-200/70 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800" id="cohortPills">
+        <button data-group="ALL" onclick="selectGroup('ALL')" class="cohort-btn px-3 py-1.5 rounded-md text-xs font-medium bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-2xs transition shrink-0 cursor-pointer">
+          All Subscribed
+        </button>
+        <button data-group="CSE-AIML-1st-Yr" onclick="selectGroup('CSE-AIML-1st-Yr')" class="cohort-btn px-3 py-1.5 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition shrink-0 cursor-pointer">
+          CSE-AIML 1st Yr
+        </button>
+        <button data-group="AWS-Builder-Group" onclick="selectGroup('AWS-Builder-Group')" class="cohort-btn px-3 py-1.5 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition shrink-0 cursor-pointer">
+          AWS Builder Group
+        </button>
+        <button data-group="Scholarship-Cell" onclick="selectGroup('Scholarship-Cell')" class="cohort-btn px-3 py-1.5 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition shrink-0 cursor-pointer">
+          Scholarship Cell
+        </button>
+        <button data-group="Hostel-KP7" onclick="selectGroup('Hostel-KP7')" class="cohort-btn px-3 py-1.5 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition shrink-0 cursor-pointer">
+          Hostel KP-7
+        </button>
+      </div>
+
+      <div class="relative shrink-0">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+        <input
+          id="searchInput"
+          oninput="renderNotices()"
+          type="text"
+          maxlength="80"
+          placeholder="Search notices, rooms, codes..."
+          class="w-full md:w-64 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600"
+        />
+      </div>
+    </section>
+
+    <!-- Structured Notice Feed -->
+    <section id="noticesFeed" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Rendered safely via escaped templates -->
+    </section>
+  </main>
+
+  <!-- MODAL 1: Extract & Human-in-the-Loop Approval Gate -->
+  <div id="scanModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl w-full max-w-xl max-h-[92vh] overflow-y-auto shadow-xl">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
+        <div>
+          <h2 class="text-sm font-semibold text-zinc-950 dark:text-white">Ingest &amp; Verify Campus Notice</h2>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400">OCR &amp; NLP extraction followed by mandatory human verification</p>
+        </div>
+        <button type="button" onclick="closeScanModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Step 1: Source Input -->
+      <div id="extractStep" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Notice Screenshot or Circular Image (JPG, PNG, WebP · Max 4 MB)</label>
+          <label class="flex flex-col items-center justify-center border border-dashed border-zinc-300 dark:border-zinc-700 hover:border-zinc-500 dark:hover:border-zinc-500 rounded-lg p-5 bg-zinc-50 dark:bg-zinc-950/60 cursor-pointer transition">
+            <i data-lucide="upload" class="w-5 h-5 text-zinc-500 mb-1.5"></i>
+            <span id="fileLabel" class="text-xs text-zinc-600 dark:text-zinc-300 font-medium text-center">Select image file from device</span>
+            <input id="noticeImageInput" type="file" accept="image/jpeg,image/png,image/webp" onchange="handleImageUpload(event)" class="hidden" />
+          </label>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="rawNoticeText" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Raw Notice Text (WhatsApp / Email / Portal)</label>
+            <button type="button" onclick="fillSampleWhatsApp()" class="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
+              Insert sample circular
+            </button>
+          </div>
+          <textarea
+            id="rawNoticeText"
+            rows="4"
+            maxlength="2000"
+            placeholder="Paste official message text here..."
+            class="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg p-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600"
+          ></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+          <button type="button" onclick="closeScanModal()" class="px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">Cancel</button>
+          <button id="extractBtn" type="button" onclick="runExtraction()" class="inline-flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 font-medium text-xs px-4 py-2 rounded-lg cursor-pointer">
+            <span>Parse Fields</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 2: Mandatory Human Verification -->
+      <div id="approvalStep" class="hidden p-5 space-y-4">
+        <div class="flex items-start gap-2.5 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200">
+          <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"></i>
+          <div>
+            <span class="font-semibold">Human Sign-Off Required:</span> Confirm extracted dates and room numbers below before dispatching alerts to student cohorts.
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label for="editTitle" class="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">Circular Title</label>
+            <input id="editTitle" type="text" maxlength="140" class="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-900 dark:text-white focus:border-zinc-400 focus:outline-none" />
+          </div>
+
+          <div>
+            <label for="editDeadline" class="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">Verified Deadline (IST)</label>
+            <input id="editDeadline" type="datetime-local" class="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-900 dark:text-white font-mono focus:border-zinc-400 focus:outline-none" />
+          </div>
+
+          <div>
+            <label for="editVenue" class="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">Room / Portal Location</label>
+            <input id="editVenue" type="text" maxlength="80" class="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-900 dark:text-white focus:border-zinc-400 focus:outline-none" />
+          </div>
+
+          <div>
+            <label for="editCategory" class="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">Category</label>
+            <select id="editCategory" class="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-900 dark:text-white focus:border-zinc-400 focus:outline-none">
+              <option value="Exam">Exam</option>
+              <option value="Scholarship">Scholarship</option>
+              <option value="Club & Event">Club &amp; Event</option>
+              <option value="Room/Schedule Change">Room / Schedule Change</option>
+              <option value="Academic">Academic</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="editGroup" class="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">Target Cohort</label>
+            <select id="editGroup" class="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-900 dark:text-white focus:border-zinc-400 focus:outline-none">
+              <option value="CSE-AIML-1st-Yr">CSE-AIML-1st-Yr</option>
+              <option value="AWS-Builder-Group">AWS-Builder-Group</option>
+              <option value="Scholarship-Cell">Scholarship-Cell</option>
+              <option value="Hostel-KP7">Hostel-KP7</option>
+              <option value="All-Students">All-Students</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="editAction" class="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">Action Required</label>
+            <input id="editAction" type="text" maxlength="240" class="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-900 dark:text-white focus:border-zinc-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-zinc-100 dark:border-zinc-800">
+          <button type="button" onclick="resetModalSteps()" class="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer">← Back</button>
+          <button id="publishBtn" type="button" onclick="approveAndPublish()" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs px-4 py-2 rounded-lg cursor-pointer">
+            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+            <span>Approve &amp; Publish Notice</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Room / Deadline Revision Alert -->
+  <div id="changeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl w-full max-w-md p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+        <h3 class="text-sm font-semibold text-zinc-950 dark:text-white">Issue Schedule / Venue Revision</h3>
+        <button type="button" onclick="closeChangeModal()" class="text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input type="hidden" id="changeNoticeId" />
+      <div>
+        <label for="changeVenueInput" class="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">Revised Venue / Room</label>
+        <input id="changeVenueInput" type="text" maxlength="80" class="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-900 dark:text-white" />
+      </div>
+      <div>
+        <label for="changeDeadlineInput" class="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">Revised Deadline</label>
+        <input id="changeDeadlineInput" type="datetime-local" class="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-900 dark:text-white font-mono" />
+      </div>
+      <div>
+        <label for="changeReasonInput" class="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">Revision Note</label>
+        <input id="changeReasonInput" type="text" maxlength="140" placeholder="e.g., Shifted from C-211 to C-212 due to capacity" class="w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-900 dark:text-white" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+        <button type="button" onclick="closeChangeModal()" class="px-3.5 py-2 rounded-lg text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">Cancel</button>
+        <button type="button" onclick="submitChangeAlert()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs px-4 py-2 rounded-lg cursor-pointer">Publish Revision</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal Status Toast -->
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg border border-zinc-800 dark:border-zinc-200">
+    <span id="toastMsg"></span>
+  </div>
+
+  <script>
+    "use strict";
+
+    // =========================================================================
+    // PUBLIC API CONFIGURATION (Zero AWS credentials stored in frontend)
+    // =========================================================================
+    const API_BASE_URL = "";
+    const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB strict limit
+    const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+    let selectedGroup = "ALL";
+    let uploadedBase64 = "";
+    let currentDraftS3Key = "";
+    let isSubmitting = false;
+
+    // Strict HTML escaping to prevent DOM-based XSS from OCR or user text
+    function escapeHTML(value) {
+      if (value === null || value === undefined) return "";
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function updateLogoFallback() {
+      const isDark = document.documentElement.classList.contains("dark");
+      const lightImg = document.getElementById("logoLight");
+      const darkImg = document.getElementById("logoDark");
+      const fallback = document.getElementById("logoFallback");
+      if (!lightImg || !darkImg || !fallback) return;
+
+      const activeBroken = isDark ? darkImg.dataset.error === "true" : lightImg.dataset.error === "true";
+      if (activeBroken) {
+        lightImg.classList.add("hidden");
+        darkImg.classList.add("hidden");
+        fallback.classList.remove("hidden");
+      } else {
+        fallback.classList.add("hidden");
+        lightImg.className = "block dark:hidden h-9 sm:h-10 w-auto max-w-[190px] object-contain";
+        darkImg.className = "hidden dark:block h-9 sm:h-10 w-auto max-w-[190px] object-contain";
+      }
+    }
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const isDark = root.classList.toggle("dark");
+      localStorage.setItem("alertgrid_theme", isDark ? "dark" : "light");
+      updateLogoFallback();
+      lucide.createIcons();
+    }
+
+    let notices = [
+      {
+        noticeId: "NTC-CQ2026",
+        title: "AWS CodeQuest Final Submission & Live URL Lock",
+        deadline: "2026-12-13T20:00:00+05:30",
+        venue: "Campus 25, C-212",
+        category: "Club & Event",
+        targetGroups: ["AWS-Builder-Group", "CSE-AIML-1st-Yr"],
+        actionItem: "Submit public GitHub repository, Project Demo video, AWS architecture video, and live Amplify URL.",
+        approvedBy: "Ankita Nandi (CR / Lead)",
+        seenBy: ["Ankita Nandi (CR / Lead)", "Pratik (Society Coordinator)"],
+        changeLog: {
+          oldVenue: "Campus 25, C-211",
+          newVenue: "Campus 25, C-212",
+          reason: "Seating reallocated to C-212"
+        }
+      },
+      {
+        noticeId: "NTC-SAP402",
+        title: "1st Semester End-Sem Admit Card & SAP Attendance Verification",
+        deadline: "2026-12-14T17:00:00+05:30",
+        venue: "KIIT SAP Portal",
+        category: "Exam",
+        targetGroups: ["CSE-AIML-1st-Yr"],
+        actionItem: "Download provisional admit card and report any lab attendance discrepancy to your faculty mentor.",
+        approvedBy: "Prof. S. Mohanty",
+        seenBy: ["Jinat Sahorior (Student)", "Ankita Nandi (CR / Lead)"],
+        changeLog: null
+      },
+      {
+        noticeId: "NTC-SCH109",
+        title: "National & State Merit-cum-Means Scholarship Renewal Window",
+        deadline: "2026-12-16T23:59:00+05:30",
+        venue: "Student Welfare Cell, Block B",
+        category: "Scholarship",
+        targetGroups: ["Scholarship-Cell", "CSE-AIML-1st-Yr"],
+        actionItem: "Upload verified income certificate and Class 12 marksheet PDF prior to portal lock.",
+        approvedBy: "Scholarship Coordinator",
+        seenBy: ["Ankita Nandi (CR / Lead)"],
+        changeLog: null
+      },
+      {
+        noticeId: "NTC-KP701",
+        title: "Hostel KP-7 Winter Break Gate Pass & Departure Log",
+        deadline: "2026-12-15T21:00:00+05:30",
+        venue: "KP-7 Warden Office",
+        category: "Academic",
+        targetGroups: ["Hostel-KP7"],
+        actionItem: "Submit home travel dates and guardian confirmation slip at the warden desk.",
+        approvedBy: "KP-7 Prefect",
+        seenBy: ["Jinat Sahorior (Student)"],
+        changeLog: null
+      }
+    ];
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toastMsg").textContent = msg;
+      toast.classList.remove("hidden");
+      toast.classList.add("flex");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add("hidden");
+        toast.classList.remove("flex");
+      }, 3200);
+    }
+
+    function getCurrentUser() {
+      return document.getElementById("activeUserSelect").value;
+    }
+
+    function switchUser() {
+      renderNotices();
+      showToast(`Active profile: ${getCurrentUser()}`);
+    }
+
+    function selectGroup(group) {
+      selectedGroup = group;
+      document.querySelectorAll(".cohort-btn").forEach((btn) => {
+        if (btn.dataset.group === group) {
+          btn.className = "cohort-btn px-3 py-1.5 rounded-md text-xs font-medium bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-2xs transition shrink-0 cursor-pointer";
+        } else {
+          btn.className = "cohort-btn px-3 py-1.5 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition shrink-0 cursor-pointer";
+        }
+      });
+      renderNotices();
+    }
+
+    function getUrgencyMeta(deadlineStr) {
+      const now = new Date();
+      const target = new Date(deadlineStr);
+      const diffMs = target - now;
+      const diffHrs = diffMs / (1000 * 60 * 60);
+
+      if (isNaN(target.getTime()) || diffMs <= 0) {
+        return {
+          label: "CLOSED",
+          pillClass: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
+          accentBorder: "border-l-zinc-300 dark:border-l-zinc-700",
+          countdown: "Expired",
+          isCritical: false,
+        };
+      }
+
+      const hrs = Math.floor(diffHrs);
+      const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+      const timeText = hrs >= 24 ? `${Math.floor(hrs / 24)}d ${hrs % 24}h remaining` : `${hrs}h ${mins}m remaining`;
+
+      if (diffHrs <= 8) {
+        return {
+          label: "URGENT",
+          pillClass: "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60",
+          accentBorder: "border-l-rose-600",
+          countdown: timeText,
+          isCritical: true,
+        };
+      }
+      if (diffHrs <= 36) {
+        return {
+          label: "UPCOMING",
+          pillClass: "bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60",
+          accentBorder: "border-l-amber-500",
+          countdown: timeText,
+          isCritical: false,
+        };
+      }
+      return {
+        label: "SCHEDULED",
+        pillClass: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+        accentBorder: "border-l-zinc-400 dark:border-l-zinc-600",
+        countdown: timeText,
+        isCritical: false,
+      };
+    }
+
+    function renderNotices() {
+      const feed = document.getElementById("noticesFeed");
+      const query = document.getElementById("searchInput").value.toLowerCase().trim();
+      const user = getCurrentUser();
+
+      const sorted = [...notices].sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
+      const filtered = sorted.filter((n) => {
+        const groups = n.targetGroups || [];
+        const matchesGroup = selectedGroup === "ALL" || groups.includes(selectedGroup) || groups.includes("All-Students");
+        const matchesQuery =
+          !query ||
+          (n.title || "").toLowerCase().includes(query) ||
+          (n.venue || "").toLowerCase().includes(query) ||
+          (n.category || "").toLowerCase().includes(query) ||
+          (n.noticeId || "").toLowerCase().includes(query);
+        return matchesGroup && matchesQuery;
+      });
+
+      let criticalCount = 0;
+      let changeCount = 0;
+      let unreadCount = 0;
+      notices.forEach((n) => {
+        if (getUrgencyMeta(n.deadline).isCritical) criticalCount++;
+        if (n.changeLog) changeCount++;
+        if (!(n.seenBy || []).includes(user)) unreadCount++;
+      });
+
+      document.getElementById("statCritical").textContent = criticalCount;
+      document.getElementById("statTotal").textContent = notices.length;
+      document.getElementById("statChanges").textContent = changeCount;
+      document.getElementById("statUnread").textContent = unreadCount;
+
+      if (filtered.length === 0) {
+        feed.innerHTML = `
+          <div class="col-span-full border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-900/50 p-10 text-center">
+            <p class="text-sm font-medium text-zinc-700 dark:text-zinc-300">No matching notices found</p>
+            <p class="text-xs text-zinc-500 mt-1">Adjust your cohort filter or click <strong>New Notice</strong> to ingest a circular.</p>
+          </div>`;
+        return;
+      }
+
+      feed.innerHTML = filtered
+        .map((n) => {
+          const urg = getUrgencyMeta(n.deadline);
+          const seenList = n.seenBy || [];
+          const hasSeen = seenList.includes(user);
+          const parsedDate = new Date(n.deadline);
+          const formattedDate = isNaN(parsedDate.getTime())
+            ? escapeHTML(n.deadline)
+            : parsedDate.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+
+          const safeId = escapeHTML(n.noticeId);
+          const safeTitle = escapeHTML(n.title);
+          const safeAction = escapeHTML(n.actionItem);
+          const safeVenue = escapeHTML(n.venue);
+          const safeCategory = escapeHTML(n.category);
+          const safeApprovedBy = escapeHTML(n.approvedBy || "Verified Organizer");
+          const safeSeenTooltip = escapeHTML(seenList.join(", "));
+
+          const changeBanner = n.changeLog
+            ? `
+            <div class="mt-3.5 p-2.5 rounded-lg bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60 text-xs">
+              <div class="flex items-center justify-between text-[11px] font-semibold text-blue-800 dark:text-blue-300 mb-1">
+                <span>Schedule / Room Revision</span>
+                <span class="font-mono text-[10px] uppercase">Updated</span>
+              </div>
+              <div class="text-[11px] font-mono text-zinc-700 dark:text-zinc-300">
+                <span class="line-through text-zinc-400">${escapeHTML(n.changeLog.oldVenue)}</span>
+                <span class="mx-1.5 text-zinc-400">→</span>
+                <span class="font-semibold text-zinc-950 dark:text-white">${escapeHTML(n.changeLog.newVenue)}</span>
+              </div>
+              <p class="text-[11px] text-zinc-600 dark:text-zinc-400 mt-0.5">${escapeHTML(n.changeLog.reason)}</p>
+            </div>`
+            : "";
+
+          return `
+            <article class="bg-white dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 border-l-4 ${urg.accentBorder} rounded-xl p-5 flex flex-col justify-between transition hover:border-zinc-300 dark:hover:border-zinc-700">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded ${urg.pillClass}">${urg.label}</span>
+                    <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">${safeCategory}</span>
+                    <span class="text-[10px] font-mono text-zinc-400">${safeId}</span>
+                  </div>
+                  <span class="text-xs font-mono font-medium text-zinc-700 dark:text-zinc-300 tabular-nums">${urg.countdown}</span>
+                </div>
+
+                <h3 class="text-[15px] font-semibold text-zinc-950 dark:text-white leading-snug">${safeTitle}</h3>
+                <p class="text-xs text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">${safeAction}</p>
+
+                ${changeBanner}
+
+                <div class="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+                  <span class="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                    <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-zinc-400"></i>
+                    ${formattedDate}
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 text-[11px]">
+                    <i data-lucide="map-pin" class="w-3.5 h-3.5 text-zinc-400"></i>
+                    ${safeVenue}
+                  </span>
+                </div>
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400" title="Seen by: ${safeSeenTooltip}">
+                  <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                  <span>Seen by <strong class="font-semibold text-zinc-800 dark:text-zinc-200 tabular-nums">${seenList.length}</strong> · Verified by ${safeApprovedBy}</span>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-id="${safeId}"
+                    onclick="openChangeModal(this.dataset.id)"
+                    class="px-2.5 py-1.5 rounded-md text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 transition cursor-pointer"
+                  >
+                    Revise
+                  </button>
+                  <button
+                    type="button"
+                    data-id="${safeId}"
+                    onclick="markAsSeen(this.dataset.id)"
+                    class="px-2.5 py-1.5 rounded-md text-[11px] font-medium transition cursor-pointer ${
+                      hasSeen
+                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
+                        : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                    }"
+                  >
+                    ${hasSeen ? "Acknowledged" : "Acknowledge"}
+                  </button>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join("");
+
+      lucide.createIcons();
+    }
+
+    function openScanModal() {
+      resetModalSteps();
+      const modal = document.getElementById("scanModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeScanModal() {
+      const modal = document.getElementById("scanModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function resetModalSteps() {
+      document.getElementById("extractStep").classList.remove("hidden");
+      document.getElementById("approvalStep").classList.add("hidden");
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+        showToast("Security check: Only JPG, PNG, or WebP images are permitted.");
+        event.target.value = "";
+        return;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        showToast("Security check: Image must be under 4 MB.");
+        event.target.value = "";
+        return;
+      }
+
+      document.getElementById("fileLabel").textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
+      const reader = new FileReader();
+      reader.onload = () => {
+        uploadedBase64 = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function fillSampleWhatsApp() {
+      document.getElementById("rawNoticeText").value =
+        "OFFICIAL CIRCULAR: DBMS & DSA Lab Internal Evaluation for CSE-AIML 1st Year is scheduled on 14 Dec 2026 at 10:30 AM in Campus 25 Lab C-204. Students must bring signed lab records.";
+    }
+
+    async function runExtraction() {
+      if (isSubmitting) return;
+      const text = document.getElementById("rawNoticeText").value.trim();
+      if (!text && !uploadedBase64) {
+        showToast("Provide notice text or upload an image first.");
+        return;
+      }
+
+      isSubmitting = true;
+      const btn = document.getElementById("extractBtn");
+      btn.disabled = true;
+      btn.textContent = "Processing...";
+
+      let draft = null;
+
+      if (API_BASE_URL) {
+        try {
+          const res = await fetch(`${API_BASE_URL}/extract`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text, imageBase64: uploadedBase64 }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            draft = data.draft;
+          }
+        } catch (err) {
+          console.error("Extraction endpoint error:", err);
+        }
+      }
+
+      if (!draft) {
+        const venueMatch = text.match(/(C-\d+|Lab\s*\w+|Room\s*\w+|SAP\s*Portal)/i);
+        draft = {
+          title: text.split(".")[0].slice(0, 72) || "Campus Academic Notice",
+          deadline: "2026-12-14T10:30",
+          venue: venueMatch ? venueMatch[0] : "Campus 25, C-212",
+          category: text.toLowerCase().includes("scholarship") ? "Scholarship" : "Exam",
+          targetGroups: ["CSE-AIML-1st-Yr"],
+          actionItem: text.slice(0, 140),
+        };
+      }
+
+      currentDraftS3Key = draft.s3Key || "";
+      document.getElementById("editTitle").value = (draft.title || "").slice(0, 140);
+      document.getElementById("editDeadline").value = (draft.deadline || "2026-12-14T17:00").slice(0, 16);
+      document.getElementById("editVenue").value = (draft.venue || "Campus 25").slice(0, 80);
+      document.getElementById("editCategory").value = draft.category || "Academic";
+      document.getElementById("editGroup").value = (draft.targetGroups && draft.targetGroups[0]) || "CSE-AIML-1st-Yr";
+      document.getElementById("editAction").value = (draft.actionItem || "").slice(0, 240);
+
+      isSubmitting = false;
+      btn.disabled = false;
+      btn.innerHTML = `<span>Parse Fields</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>`;
+      document.getElementById("extractStep").classList.add("hidden");
+      document.getElementById("approvalStep").classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    async function approveAndPublish() {
+      if (isSubmitting) return;
+      const title = document.getElementById("editTitle").value.trim();
+      const deadlineRaw = document.getElementById("editDeadline").value;
+      const venue = document.getElementById("editVenue").value.trim();
+
+      if (!title || !deadlineRaw || !venue) {
+        showToast("Title, deadline, and venue are required.");
+        return;
+      }
+
+      isSubmitting = true;
+      const payload = {
+        title: title.slice(0, 140),
+        deadline: `${deadlineRaw}:00+05:30`,
+        venue: venue.slice(0, 80),
+        category: document.getElementById("editCategory").value,
+        targetGroups: [document.getElementById("editGroup").value],
+        actionItem: document.getElementById("editAction").value.trim().slice(0, 240),
+        approvedBy: getCurrentUser(),
+        s3Key: currentDraftS3Key,
+      };
+
+      if (API_BASE_URL) {
+        try {
+          const res = await fetch(`${API_BASE_URL}/notices`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.notice) notices.unshift(data.notice);
+          }
+        } catch (err) {
+          console.error("Publish endpoint error:", err);
+        }
+      } else {
+        notices.unshift({
+          noticeId: "NTC-" + Math.random().toString(36).substring(2, 6).toUpperCase(),
+          ...payload,
+          seenBy: [getCurrentUser()],
+          changeLog: null,
+        });
+      }
+
+      isSubmitting = false;
+      uploadedBase64 = "";
+      document.getElementById("rawNoticeText").value = "";
+      document.getElementById("fileLabel").textContent = "Select image file from device";
+      closeScanModal();
+      renderNotices();
+      showToast("Notice verified and published to ledger.");
+    }
+
+    function openChangeModal(noticeId) {
+      const item = notices.find((n) => n.noticeId === noticeId);
+      if (!item) return;
+      document.getElementById("changeNoticeId").value = noticeId;
+      document.getElementById("changeVenueInput").value = item.venue;
+      document.getElementById("changeDeadlineInput").value = (item.deadline || "").slice(0, 16);
+      document.getElementById("changeReasonInput").value = "";
+      const modal = document.getElementById("changeModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeChangeModal() {
+      const modal = document.getElementById("changeModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    async function submitChangeAlert() {
+      const noticeId = document.getElementById("changeNoticeId").value;
+      const newVenue = document.getElementById("changeVenueInput").value.trim().slice(0, 80);
+      const deadlineVal = document.getElementById("changeDeadlineInput").value;
+      const reason = (document.getElementById("changeReasonInput").value.trim() || "Revised by organizer").slice(0, 140);
+
+      if (!newVenue || !deadlineVal) {
+        showToast("Revised venue and deadline are required.");
+        return;
+      }
+
+      const newDeadline = `${deadlineVal}:00+05:30`;
+      const item = notices.find((n) => n.noticeId === noticeId);
+      if (!item) return;
+
+      item.changeLog = {
+        oldVenue: item.venue,
+        newVenue,
+        oldDeadline: item.deadline,
+        newDeadline,
+        reason,
+      };
+      item.venue = newVenue;
+      item.deadline = newDeadline;
+      item.seenBy = [getCurrentUser()];
+
+      if (API_BASE_URL) {
+        fetch(`${API_BASE_URL}/notices/change`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ noticeId, newVenue, newDeadline, reason, updatedBy: getCurrentUser() }),
+        }).catch(console.error);
+      }
+
+      closeChangeModal();
+      renderNotices();
+      showToast("Schedule revision published.");
+    }
+
+    async function markAsSeen(noticeId) {
+      const user = getCurrentUser();
+      const item = notices.find((n) => n.noticeId === noticeId);
+      if (!item) return;
+      if (!item.seenBy.includes(user)) {
+        item.seenBy.push(user);
+        renderNotices();
+        showToast("Acknowledgement recorded.");
+        if (API_BASE_URL) {
+          fetch(`${API_BASE_URL}/notices/seen`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ noticeId, studentName: user }),
+          }).catch(console.error);
+        }
+      }
+    }
+
+    async function syncLiveNotices() {
+      const badge = document.getElementById("connectionBadge");
+      if (!API_BASE_URL) {
+        renderNotices();
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE_URL}/notices`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.notices) && data.notices.length > 0) {
+            notices = data.notices;
+          }
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> AWS Connected`;
+        }
+      } catch (e) {
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Offline Mode`;
+      }
+      renderNotices();
+    }
+
+    syncLiveNotices();
+    setInterval(renderNotices, 60000);
+  </script>
+</body>
+</html>
