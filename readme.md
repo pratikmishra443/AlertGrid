@@ -1,4 +1,4 @@
-# AlertGrid — Campus Deadline Radar & Automated Alert Engine
+# AlertGrid - Campus Deadline Radar & Automated Alert Engine
 
 **Track:** Track 2 — Notice Radar (*Stop deadlines getting buried*)  
 **Event:** AWS CodeQuest — KIIT University (13 December 2026)  
